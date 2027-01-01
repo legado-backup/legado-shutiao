@@ -3,7 +3,7 @@ name: iOS Build
 # 手动触发不挂 push/PR: iOS 编译在 ubuntu-24.04-arm 上通过 iDroid 客体运行 macOS/Xcode 工具链完成, 不占 macOS runner。
 # 本文件是 iOS 端唯一的编译入口 (klib / link / ipa 全在这里), 需要时手动 dispatch。
 # stage 控制深度: 调试 Kotlin/cinterop 用 klib, 调链接用 link, 完整出包用 ipa。
-# ipa 产物发布到 multiplatform-test 测试 Release (重建 Release 使提交与排位刷到最新), 供真机自签侧载。
+# ipa 产物发布到 multiplatform-test 测试 Release (只替换 ipa, 鸿蒙 hap 不动), 供真机自签侧载。
 on:
   workflow_dispatch:
     inputs:
@@ -271,7 +271,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # 真机 ipa 手动构建完成后发布到 multiplatform-test 测试 Release (重建 Release);
+  # 真机 ipa 手动构建完成后发布到 multiplatform-test 测试 Release (只替换 Release 里的 ipa);
   # klib/link 是调试档无产物, 不发布。
   publish-multiplatform-test:
     needs: ios
