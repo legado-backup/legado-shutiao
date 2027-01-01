@@ -90,17 +90,21 @@ class IosPreferenceProvider(
         return defaults.objectHasKey(key)
     }
 
+    // 整域含系统写入的非原始对象 (如 NSData), 只保留本 provider 能写的类型
     @OptIn(ExperimentalForeignApi::class)
-    override fun getAll(): Map<String, *> {
+    override fun getAll(): Map<String, *> = buildMap<String, Any> {
         val appId = requireNotNull(NSBundle.mainBundle.bundleIdentifier)
-        val values = defaults.persistentDomainForName(appId).orEmpty()
-        return values.entries.associate { (key, value) ->
-            val raw = if (value !is NSNumber) value else when (value.objCType?.toKString()) {
-                "B", "c" -> value.boolValue
-                "f", "d" -> value.floatValue
-                else -> value.longLongValue
+        defaults.persistentDomainForName(appId).orEmpty().forEach { (key, value) ->
+            val raw = when (value) {
+                is NSNumber -> when (value.objCType?.toKString()) {
+                    "B", "c" -> value.boolValue
+                    "f", "d" -> value.floatValue
+                    else -> value.longLongValue
+                }
+                is String -> value
+                else -> return@forEach
             }
-            (key as String) to raw
+            put(key as String, raw)
         }
     }
 
