@@ -215,8 +215,8 @@ object SourceTools {
         if (old != null) {
             new.respondTime = old.respondTime
             new.weight = old.weight
-            new.lastUpdateTime = old.lastUpdateTime
         }
+        new.stampUpdateTime(old)
         val diff = diff(oldJson, newJson)
         if (confirm) SourceHelp.saveBookSource(old, new)
         return buildJsonObject {

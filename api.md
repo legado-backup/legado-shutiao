@@ -14,17 +14,20 @@
 #### 插入单个书源
 
 请求BODY内容为`JSON`字符串，  
-格式参考[这个文件](/data/src/commonMain/kotlin/io/legado/app/data/entities/BookSource.kt)
+格式参考[这个文件](/data/src/commonMain/kotlin/io/legado/app/data/entities/BookSource.kt)。
 
 ```
 URL = http://127.0.0.1:1122/saveBookSource
+URL = http://127.0.0.1:1122/saveBookSource?stamp=false
 Method = POST
 ```
+
+内容有变化或新建时刷新 `lastUpdateTime`；启停、推送等非保存场景加 `stamp=false`，按提交值写入不刷新。
 
 #### 插入多个书源
 
 请求BODY内容为`JSON`字符串，  
-格式参考[这个文件](/data/src/commonMain/kotlin/io/legado/app/data/entities/BookSource.kt)，**为数组格式**。
+格式参考[这个文件](/data/src/commonMain/kotlin/io/legado/app/data/entities/BookSource.kt)，**为数组格式**。这是导入语义，`lastUpdateTime` 保留 JSON 原值不刷新。
 
 ```
 URL = http://127.0.0.1:1122/saveBookSources

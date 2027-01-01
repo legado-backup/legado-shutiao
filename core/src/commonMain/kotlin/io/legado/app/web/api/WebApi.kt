@@ -53,7 +53,7 @@ object WebApi {
     private suspend fun handlePost(request: WebApiRequest): ReturnData? {
         val postData = request.postData
         return when (request.path) {
-            "/saveBookSource" -> BookSourceController.saveSource(postData)
+            "/saveBookSource" -> BookSourceController.saveSource(postData, request.query["stamp"]?.firstOrNull() != "false")
             "/saveBookSources" -> BookSourceController.saveSources(postData)
             "/deleteBookSources" -> BookSourceController.deleteSources(postData)
             "/saveBook" -> BookController.saveBook(postData)
