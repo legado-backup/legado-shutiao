@@ -279,11 +279,11 @@ object IosVideoPlayPlatformProvider : VideoPlayPlatformProvider {
         val iosController = controller as? IosVideoPlayerController ?: return null
         return remember(iosController) {
             VideoGestureController(
-                // 播放态/倍速一律读快照: 读 player.rate() 会在暂停态读到 0 ——
-                // 暂停态长按倍速取不到原速、松手把暂停的视频擅自恢复播放 (已确认缺陷)
-                isPlaying = { iosController.playback.value.isPlaying },
+                playWhenReady = { iosController.playback.value.playWhenReady },
                 positionMs = { iosController.positionMs },
                 durationMs = { iosController.durationMs },
+                // 倍速读快照: 读 player.rate() 会在暂停态读到 0 ——
+                // 暂停态长按倍速取不到原速、松手把暂停的视频擅自恢复播放 (已确认缺陷)
                 speed = { iosController.playback.value.speed },
                 setSpeed = { iosController.setSpeed(it) },
                 onPlayPause = { iosController.playPause() },
