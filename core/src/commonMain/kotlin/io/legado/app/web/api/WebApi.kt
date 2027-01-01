@@ -6,6 +6,7 @@ import io.legado.app.api.controller.BookController
 import io.legado.app.api.controller.BookSourceController
 import io.legado.app.api.controller.ReplaceRuleController
 import io.legado.app.utils.toInputStream
+import io.legado.app.web.mcp.McpServer
 
 /**
  * 平台无关的 web API 路由层。
@@ -17,6 +18,10 @@ import io.legado.app.utils.toInputStream
 object WebApi {
 
     suspend fun handle(request: WebApiRequest): WebApiResponse {
+        if (request.path == McpServer.PATH) {
+            return if (request.method == "POST") McpServer.handle(request.postData.orEmpty())
+            else McpServer.methodNotAllowed()
+        }
         if (request.path == "/mediaStream") {
             return mediaStreamGone(request.method)
         }

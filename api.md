@@ -282,3 +282,34 @@ Method = POST
 ```
 
 `getBackupZip` 返回与应用内备份同格式的 zip 文件；`restoreBackup` 为 multipart 上传，文件字段名 `fileData`。
+
+## MCP 服务
+
+开启 Web 服务后，同一端口的 `/mcp` 提供 [MCP](https://modelcontextprotocol.io) 服务端（Streamable HTTP，无状态，协议 2025-11-25），供 Claude、Cursor 等 AI 客户端编写和调试书源。与 Web API 一样不做鉴权。
+
+客户端配置示例（Cursor `~/.cursor/mcp.json`）：
+
+```json
+{ "mcpServers": { "legado": { "url": "http://127.0.0.1:1122/mcp" } } }
+```
+
+### 工具
+
+| 工具 | 作用 | 写库 |
+|---|---|---|
+| `list_book_sources` | 列书源摘要（地址、名称、分组、启用状态），不含规则；`filter` 按名称或地址子串过滤 | 否 |
+| `get_book_source` | 读已保存书源的完整规则 JSON；`omit` 可省略 `jsLib` 等长字段，回写时须原样补回 | 否 |
+| `debug_source_step` | 用书源规则跑一步链路，返回解析结果 `result`、原始响应 `rawBody` 及其引用 `pageId` | 否 |
+| `test_rule` | 对一段内容执行一条规则；`content` 直接给文本，或用 `pageId` 引用最近的原始响应 | 否 |
+| `patch_book_source` | 按 JSON Merge Patch (RFC 7386) 修改已保存书源的指定字段，其余保留 | 两段式 |
+| `save_book_source` | 保存或整体替换书源；库里没有该地址时须 `allowCreate=true` | 两段式 |
+
+### debug_source_step
+
+`step` 取 `search`（`keyword` 缺省"我的"）/ `explore`（需 `exploreUrl`）/ `bookInfo`（需 `bookUrl`）/ `toc`（需 `bookUrl`，可选 `tocUrl`）/ `content`（需 `bookUrl` 和 `chapterUrl`）。`sourceUrl` 读已保存的源，`source` 传完整 JSON 调试未保存的源，二选一。`requestUrl`、`status` 仅 search/explore 步有值；`maxChars` 控制 `rawBody` 与正文的截断长度（缺省 20000，0 不截断）。不落库、不写缓存，不影响 App 内的调试页。
+
+典型顺序：`search` 拿到 `bookUrl` → `bookInfo` → `toc` 拿到 `chapterUrl` → `content`。返回的 `pageId` 可交给 `test_rule` 迭代单条规则，不必重传整段 HTML。
+
+### 两段式写入
+
+`patch_book_source` 与 `save_book_source` 首次调用只返回字段级 `diff`（`before`/`after`）且 `applied=false`，同一请求加 `confirm=true` 再调才落库。`respondTime`、`weight`、`lastUpdateTime` 由本机持有，不接纳回传值。

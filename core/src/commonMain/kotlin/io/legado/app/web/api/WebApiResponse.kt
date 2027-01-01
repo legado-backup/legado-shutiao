@@ -20,10 +20,7 @@ sealed interface WebApiResponse {
         val contentType: String,
     ) : WebApiResponse
 
-    /**
-     * 流式响应 (音视频/大文件透传中转)。
-     * 直连输入流, 避免把大文件缓冲入内存。
-     */
+    /** 带状态码的原始字节响应 (备份下载、MCP 固定 JSON、410 下线提示); 壳按 contentLength 决定定长/分块。 */
     class Stream(
         val inputStream: InputStream,
         val contentType: String,
