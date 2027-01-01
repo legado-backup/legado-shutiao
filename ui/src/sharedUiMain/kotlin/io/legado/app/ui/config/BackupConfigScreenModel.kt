@@ -294,6 +294,10 @@ class BackupConfigScreenModel : ScreenModel {
     fun backupLocalZip() {
         if (state.value.isBusy) return
         activeJob = scope.launch {
+            if (!BackupShared.isBackupEnabled()) {
+                Toasters.get().toast(syncGetString("webdav_max_backup_count_off"))
+                return@launch
+            }
             _state.update { it.copy(busyMessage = syncGetString("backup_busy")) }
             try {
                 val services = PlatformServiceProviders.get()

@@ -79,7 +79,7 @@ interface BackupRestoreHook {
      * @param destination 用户选定的书籍保存位置
      * @param subDir 保存位置下承载备份的子目录名 ([io.legado.app.constant.BOOK_BACKUP_DIR_NAME]);
      *   SAF 树引用端在树内建出同名子目录, 普通路径端由 [BackupFileOps.copyFile] 建父目录
-     * @param maxBackupCount 最多保留份数, <= 0 表示不清理
+     * @param maxBackupCount 最多保留份数, <= 0 表示不清理 (为 0 时上游不会发起备份)
      * @return true 表示宿主已处理 (app 端 content:// 走 SAF, native 端走目录授权), false 走默认文件复制与清理
      */
     fun copyBackupTo(
@@ -87,7 +87,7 @@ interface BackupRestoreHook {
         destination: String,
         fileName: String,
         subDir: String,
-        maxBackupCount: Int = 0,
+        maxBackupCount: Int = -1,
     ): Boolean = false
 
     /**

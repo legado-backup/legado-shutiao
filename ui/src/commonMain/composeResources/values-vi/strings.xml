@@ -1019,6 +1019,7 @@
     <string name="local_zip_backup_t">Sao lưu cục bộ</string>
     <string name="local_zip_backup_s">Lưu trong thư mục con backup/ của vị trí lưu sách theo ngày (cùng ngày ghi đè); không tải lên đám mây</string>
     <string name="webdav_max_backup_count_keep">Giữ lại %1$d bản sao lưu cục bộ gần nhất</string>
+    <string name="webdav_max_backup_count_off">Không sao lưu</string>
     <string name="cloud_sync_prefer_local">Giữ toàn bộ dữ liệu danh mục ở máy</string>
     <string name="cloud_sync_prefer_remote">Giữ toàn bộ dữ liệu danh mục trên đám mây</string>
     <string name="cloud_sync_conflict_hint">Chọn một bên sẽ ghi đè toàn bộ danh mục và tệp đính kèm. Sau khi giải quyết xung đột giá sách, tiếp tục đồng bộ tiến độ đọc đã chọn trong vòng này</string>

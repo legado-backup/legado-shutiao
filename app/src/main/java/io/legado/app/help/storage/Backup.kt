@@ -68,7 +68,7 @@ object Backup {
         uri: Uri,
         fileName: String,
         subDir: String,
-        maxBackupCount: Int = 0,
+        maxBackupCount: Int = -1,
     ) {
         val treeDoc = FileDoc.fromDir(uri)
         // SAF 树引用不能拼路径: 子目录在树内建出 (提供方拒绝建目录时如实报失败)

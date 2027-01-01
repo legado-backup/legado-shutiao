@@ -135,10 +135,14 @@ object BackupShared {
     /** autoBack 自身的互斥, 避免多入口并发触发自动备份。 */
     private val autoBackMutex = Mutex()
 
-    /** 检查是否满足每日自动备份条件 (距上次备份超过 1 天)。 */
+    /** 备份保留数量为 0 时不进行备份 (自动与手动本地备份均不执行)。 */
+    fun isBackupEnabled(): Boolean =
+        PreferenceProviders.get().getInt(PreferKey.webDavMaxBackupCount, -1) != 0
+
+    /** 检查是否满足每日自动备份条件 (距上次备份超过 1 天且未关闭备份)。 */
     fun shouldAutoBackup(): Boolean {
         val lastBackup = BackupRestoreHooks.get().getLastBackup()
-        return lastBackup + 86_400_000L < systemCurrentTimeMillis()
+        return isBackupEnabled() && lastBackup + 86_400_000L < systemCurrentTimeMillis()
     }
 
     /**
@@ -189,6 +193,7 @@ object BackupShared {
     suspend fun backupLocked(
         destinationPath: String? = effectiveBookSaveDir(),
     ): String? {
+        if (!isBackupEnabled()) return null
         return mutex.withLock {
             backup(destinationPath)
         }
@@ -258,9 +263,9 @@ object BackupShared {
                 error(syncGetString("backup_zip_failed"))
             }
             val maxLocalCount = if (localFileNameOverride == null) {
-                PreferenceProviders.get().getInt(PreferKey.webDavMaxBackupCount, 0)
+                PreferenceProviders.get().getInt(PreferKey.webDavMaxBackupCount, -1)
             } else {
-                0
+                -1
             }
             if (!hooks.copyBackupTo(
                     tempZipPath,

@@ -85,7 +85,7 @@ internal expect fun copyBackupIntoUserDir(
     zipFilePath: String,
     destination: String,
     fileName: String,
-    maxBackupCount: Int = 0,
+    maxBackupCount: Int = -1,
 ): Boolean
 
 /**

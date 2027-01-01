@@ -1023,6 +1023,7 @@
     <string name="local_zip_backup_t">Backup local</string>
     <string name="local_zip_backup_s">Guardado na subpasta backup/ da localização de livros com nome por data (substitui no mesmo dia); não é enviado para a nuvem</string>
     <string name="webdav_max_backup_count_keep">Manter os últimos %1$d backups locais</string>
+    <string name="webdav_max_backup_count_off">Não fazer backup</string>
     <string name="cloud_sync_prefer_local">Manter os dados locais de toda a categoria</string>
     <string name="cloud_sync_prefer_remote">Manter os dados da nuvem de toda a categoria</string>
     <string name="cloud_sync_conflict_hint">Escolher um lado substitui toda a categoria e seus anexos. Após resolver o conflito da estante, continua a sincronizar o progresso de leitura selecionado nesta ronda</string>

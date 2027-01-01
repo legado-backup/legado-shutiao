@@ -336,6 +336,7 @@
     <string name="backup_summary">本地和 WebDav 一起备份</string>
     <string name="webdav_max_backup_count_t">备份保留数量</string>
     <string name="webdav_max_backup_count_keep">本地备份保留最近 %1$d 份</string>
+    <string name="webdav_max_backup_count_off">不进行备份</string>
     <string name="restore">恢复</string>
     <string name="restore_ignore">恢复忽略列表</string>
     <string name="restore_ignore_summary">恢复时忽略一些内容不恢复，方便不同手机配置不同</string>

@@ -120,6 +120,7 @@ import legado.ui.generated.resources.web_dav_account_s
 import legado.ui.generated.resources.web_dav_pw_s
 import legado.ui.generated.resources.web_dav_url_s
 import legado.ui.generated.resources.webdav_max_backup_count_keep
+import legado.ui.generated.resources.webdav_max_backup_count_off
 import legado.ui.generated.resources.webdav_max_backup_count_t
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -162,14 +163,14 @@ fun BackupConfigRoute(
     val cancelStr = stringResource(Res.string.cancel)
 
     val webDavMaxBackupCountPref by rememberPrefState(PreferKey.webDavMaxBackupCount) {
-        it.getInt(PreferKey.webDavMaxBackupCount, 0)
+        it.getInt(PreferKey.webDavMaxBackupCount, -1)
     }
     val unlimitedStr = stringResource(Res.string.unlimited)
-    val keepBackupCountStr = stringResource(
-        Res.string.webdav_max_backup_count_keep, webDavMaxBackupCountPref
-    )
-    val webDavMaxBackupCountSummary =
-        if (webDavMaxBackupCountPref > 0) keepBackupCountStr else unlimitedStr
+    val webDavMaxBackupCountSummary = when {
+        webDavMaxBackupCountPref < 0 -> unlimitedStr
+        webDavMaxBackupCountPref == 0 -> stringResource(Res.string.webdav_max_backup_count_off)
+        else -> stringResource(Res.string.webdav_max_backup_count_keep, webDavMaxBackupCountPref)
+    }
     val backupExcludePref by rememberPrefState(PreferKey.backupExclude) {
         it.getString(PreferKey.backupExclude)
     }
@@ -604,11 +605,11 @@ fun BackupConfigRoute(
     if (showMaxBackupCountDialog) {
         NumberPickerDialog(
             title = stringResource(Res.string.webdav_max_backup_count_t),
-            value = if (webDavMaxBackupCountPref == 0) 5 else webDavMaxBackupCountPref,
-            range = 1..30,
-            neutralButtonText = stringResource(Res.string.unlimited),
+            value = if (webDavMaxBackupCountPref < 0) 5 else webDavMaxBackupCountPref,
+            range = 0..30,
+            neutralButtonText = unlimitedStr,
             onNeutral = {
-                PreferenceProviders.get().putInt(PreferKey.webDavMaxBackupCount, 0)
+                PreferenceProviders.get().putInt(PreferKey.webDavMaxBackupCount, -1)
                 showMaxBackupCountDialog = false
             },
             onConfirm = { PreferenceProviders.get().putInt(PreferKey.webDavMaxBackupCount, it) },

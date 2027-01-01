@@ -934,6 +934,7 @@
     <string name="local_zip_backup_t">ローカルバックアップ</string>
     <string name="local_zip_backup_s">書籍の保存場所の backup/ サブフォルダーに日付名で保存され、同日のバックアップは上書きされます。クラウドにはアップロードされません</string>
     <string name="webdav_max_backup_count_keep">ローカルバックアップを最新の %1$d 件まで保持</string>
+    <string name="webdav_max_backup_count_off">バックアップしない</string>
     <string name="cloud_sync_prefer_local">端末側のカテゴリデータ全体を残す</string>
     <string name="cloud_sync_prefer_remote">クラウドのカテゴリデータ全体を残す</string>
     <string name="cloud_sync_conflict_hint">どちらかの側を選ぶとカテゴリ全体とその添付データが上書きされます。本棚の競合を解決すると、今回選択した読書進行状況の同期を続けます</string>

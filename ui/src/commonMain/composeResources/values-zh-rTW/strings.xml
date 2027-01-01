@@ -1134,6 +1134,7 @@
     <string name="local_zip_backup_t">本地備份</string>
     <string name="local_zip_backup_s">保存在書籍儲存位置的 backup/ 子目錄，按日期命名、同日同名覆蓋，不上傳雲端</string>
     <string name="webdav_max_backup_count_keep">本地備份保留最近 %1$d 份</string>
+    <string name="webdav_max_backup_count_off">不進行備份</string>
     <string name="cloud_sync_prefer_local">保留本機整類資料</string>
     <string name="cloud_sync_prefer_remote">保留雲端整類資料</string>
     <string name="cloud_sync_conflict_hint">選擇一端覆蓋整個分類及其附件。解決書架衝突後，會繼續同步本輪已選的閱讀進度</string>

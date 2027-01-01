@@ -336,6 +336,7 @@
     <string name="backup_summary">Backup the local and WebDav simultaneously</string>
     <string name="webdav_max_backup_count_t">Backups to keep</string>
     <string name="webdav_max_backup_count_keep">Keep the latest %1$d local backups</string>
+    <string name="webdav_max_backup_count_off">Do not back up</string>
     <string name="restore">Restore</string>
     <string name="restore_ignore">Restore ignore list</string>
     <string name="restore_ignore_summary">Ignore some contents while restoring</string>
