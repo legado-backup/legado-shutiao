@@ -69,6 +69,7 @@ import legado.ui.generated.resources.sync_high_frequency_t
 import legado.ui.generated.resources.sync_target_summary_config
 import legado.ui.generated.resources.sync_target_summary_reading
 import legado.ui.generated.resources.sync_target_summary_rules
+import legado.ui.generated.resources.sync_target_summary_source_login
 import legado.ui.generated.resources.sync_target_summary_sources
 import legado.ui.generated.resources.sync_webdav_books_s
 import legado.ui.generated.resources.sync_webdav_books_t
@@ -304,6 +305,7 @@ internal fun syncDataTargetSummary(dataTarget: SyncDataTarget): String? = when (
     }
     is SyncDataTarget.Category -> when (dataTarget.category) {
         SyncCategory.BOOK_SOURCE -> stringResource(Res.string.sync_target_summary_sources)
+        SyncCategory.SOURCE_LOGIN -> stringResource(Res.string.sync_target_summary_source_login)
         else -> null
     }
 }

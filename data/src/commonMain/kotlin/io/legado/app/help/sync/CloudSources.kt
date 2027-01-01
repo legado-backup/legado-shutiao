@@ -26,12 +26,15 @@ internal object CloudSources {
     private const val COOKIES_KEY = "cookies"
     private const val USER_INFO_KEY = "userInfo"
     private const val LOGIN_HEADER_KEY = "loginHeader"
+    private const val EXTENSION_PREFS_KEY = "extensionPrefs"
 
     internal class DecodedLogin(
         val sourcesObj: JsonObject,
         val cookiesObj: JsonObject,
         val bundles: Map<String, JsonObject>,
         val cookies: Map<String, String>,
+        /** sourceId → {key: value} 明文 JSON (值带类型标签)。 */
+        val extensionPrefs: Map<String, String>,
     )
 
     suspend fun snapshot(login: Boolean): JsonObject = withContext(IoDispatcher) {
@@ -88,12 +91,19 @@ internal object CloudSources {
             }
         }
         return JsonObject(
-            mapOf(
-                SOURCES_KEY to JsonObject(loginSources),
-                COOKIES_KEY to JsonObject(cookies),
-            )
+            buildMap {
+                put(SOURCES_KEY, JsonObject(loginSources))
+                put(COOKIES_KEY, JsonObject(cookies))
+                encodeExtensionPrefs(PluginBackupProviders.get()?.readExtensionPrefs().orEmpty(), aes)
+                    ?.let { put(EXTENSION_PREFS_KEY, it) }
+            }
         )
     }
+
+    private fun encodeExtensionPrefs(prefs: Map<String, String>, aes: BackupAES): JsonObject? =
+        prefs.takeIf { it.isNotEmpty() }?.let { p ->
+            JsonObject(p.mapValues { JsonPrimitive(aes.encryptBase64(it.value)) })
+        }
 
     suspend fun snapshotVariables(sources: List<BookSource>, aes: BackupAES): JsonObject =
         withContext(IoDispatcher) { buildVariables(sources, aes) }
@@ -128,17 +138,23 @@ internal object CloudSources {
     ): DecodedLogin {
         val sourcesEl = target[SOURCES_KEY]
         val cookiesEl = target[COOKIES_KEY]
+        val prefsEl = target[EXTENSION_PREFS_KEY]
         if (sourcesEl != null && sourcesEl !is JsonObject) {
             throw IllegalArgumentException(syncGetString("cloud_sources_invalid_login_cipher", SOURCES_KEY))
         }
         if (cookiesEl != null && cookiesEl !is JsonObject) {
             throw IllegalArgumentException(syncGetString("cloud_sources_invalid_cookie_cipher", COOKIES_KEY))
         }
+        if (prefsEl != null && prefsEl !is JsonObject) {
+            throw IllegalArgumentException(syncGetString("cloud_sources_invalid_login_cipher", EXTENSION_PREFS_KEY))
+        }
         val sourcesObj = sourcesEl ?: JsonObject(emptyMap())
         val cookiesObj = cookiesEl ?: JsonObject(emptyMap())
+        val prefsObj = prefsEl ?: JsonObject(emptyMap())
         val bundles = LinkedHashMap<String, JsonObject>()
         val cookies = LinkedHashMap<String, String>()
-        if (sourcesObj.isNotEmpty() || cookiesObj.isNotEmpty()) {
+        val extensionPrefs = LinkedHashMap<String, String>()
+        if (sourcesObj.isNotEmpty() || cookiesObj.isNotEmpty() || prefsObj.isNotEmpty()) {
             val aesInstance = aes ?: BackupAES()
             for ((url, value) in sourcesObj) {
                 val cipher = (value as? JsonPrimitive)?.contentOrNull
@@ -160,8 +176,17 @@ internal object CloudSources {
                     )
                 cookies[domain] = aesInstance.decryptStr(cipher)
             }
+            for ((pkgName, value) in prefsObj) {
+                val cipher = (value as? JsonPrimitive)?.contentOrNull
+                    ?: throw IllegalArgumentException(syncGetString("cloud_sources_invalid_login_cipher", pkgName))
+                val plain = aesInstance.decryptStr(cipher)
+                if (syncJson.parseToJsonElement(plain) !is JsonObject) {
+                    throw IllegalArgumentException(syncGetString("cloud_sources_login_decrypt_failed", pkgName))
+                }
+                extensionPrefs[pkgName] = plain
+            }
         }
-        return DecodedLogin(sourcesObj, cookiesObj, bundles, cookies)
+        return DecodedLogin(sourcesObj, cookiesObj, bundles, cookies, extensionPrefs)
     }
 
     suspend fun applyLogin(
@@ -264,11 +289,16 @@ internal object CloudSources {
             }
         }
         val urls = allSources.mapTo(HashSet()) { it.bookSourceUrl }
+        val appliedPrefs = PluginBackupProviders.get()?.let { provider ->
+            provider.writeExtensionPrefs(data.extensionPrefs, clearMissing)
+            provider.readExtensionPrefs()
+        }.orEmpty()
         return JsonObject(
-            mapOf(
-                SOURCES_KEY to JsonObject(data.sourcesObj.filterKeys { it in urls }),
-                COOKIES_KEY to JsonObject(data.cookiesObj.filterKeys { it in domains })
-            )
+            buildMap {
+                put(SOURCES_KEY, JsonObject(data.sourcesObj.filterKeys { it in urls }))
+                put(COOKIES_KEY, JsonObject(data.cookiesObj.filterKeys { it in domains }))
+                encodeExtensionPrefs(appliedPrefs, BackupAES())?.let { put(EXTENSION_PREFS_KEY, it) }
+            }
         )
     }
 

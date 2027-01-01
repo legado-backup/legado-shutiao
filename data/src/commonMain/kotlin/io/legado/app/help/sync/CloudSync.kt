@@ -10,6 +10,7 @@ import io.legado.app.help.config.PreferenceProviders
 import io.legado.app.help.file.AppFilesDirs
 import io.legado.app.help.storage.BackupFileOps
 import io.legado.app.help.storage.BackupRestoreHooks
+import io.legado.app.help.storage.newWorkDir
 import io.legado.app.lib.webdav.WebDav
 import io.legado.app.lib.webdav.WebDavException
 import io.legado.app.ui.compose.platform.syncGetString
@@ -205,6 +206,15 @@ internal class SyncRound(
     val root: String,
     val account: String,
 ) {
+    /** 本轮下载的扩展 apk 暂存目录 (有宿主且选了书源分类才有); 分类全部处理完后统一安装。 */
+    var apkStagingDir: String? = null
+
+    /** 已暂存 apk: 清单 key → 暂存路径。 */
+    val stagedApks = LinkedHashMap<String, String>()
+
+    /** 本轮书源分类附件已落地 (apk 暂存或 TVBox 文件落盘), 收尾须安装 apk 并重载插件。 */
+    var bookSourceApplied = false
+
     fun checkBinding() {
         val (currentRoot, currentAccount) = currentBinding()
         if (currentRoot != root || currentAccount != account) {
@@ -384,34 +394,62 @@ object CloudSync {
         val round = SyncRound(root, account)
         AppWebDavShared.checkAuthorization(root to account)
         round.checkBinding()
-        val files = if (auto && action == SyncAction.SYNC) readDirectory(round) else emptyMap()
-        val results = ArrayList<SyncResult>()
-        for (category in SyncCategory.entries) {
-            if (category !in categories) continue
-            val shelf = if (category == SyncCategory.PROGRESS && !auto &&
-                SyncCategory.BOOKSHELF in categories
-            ) results.firstOrNull { it.category == SyncCategory.BOOKSHELF } else null
-            val result = when {
-                shelf?.conflict == true ->
-                    SyncResult(category, syncGetString("cloud_sync_progress_waiting_shelf"))
-                shelf != null && shelf.failed && preferLocal != null ->
-                    SyncResult(category, shelf.message, failed = true)
-                else -> try {
-                    processCategory(
-                        round, category, action, preferLocal,
-                        file = files[category.documentName],
-                        onStartup = onStartup,
-                    )
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    currentCoroutineContext().ensureActive()
-                    SyncResult(category, summaryMessage(e, syncGetString("cloud_sync_failed")), failed = true)
-                }
-            }
-            results.add(result)
+        // apk 落盘须等本轮全部分类 (含信任记录所在的设置) 处理完, 先暂存
+        round.apkStagingDir = if (SyncCategory.BOOK_SOURCE in categories && PluginBackupProviders.get() != null) {
+            newWorkDir("cloud-apks-")
+        } else {
+            null
         }
-        results
+        try {
+            val files = if (auto && action == SyncAction.SYNC) readDirectory(round) else emptyMap()
+            val results = ArrayList<SyncResult>()
+            for (category in SyncCategory.entries) {
+                if (category !in categories) continue
+                val shelf = if (category == SyncCategory.PROGRESS && !auto &&
+                    SyncCategory.BOOKSHELF in categories
+                ) results.firstOrNull { it.category == SyncCategory.BOOKSHELF } else null
+                val result = when {
+                    shelf?.conflict == true ->
+                        SyncResult(category, syncGetString("cloud_sync_progress_waiting_shelf"))
+                    shelf != null && shelf.failed && preferLocal != null ->
+                        SyncResult(category, shelf.message, failed = true)
+                    else -> try {
+                        processCategory(
+                            round, category, action, preferLocal,
+                            file = files[category.documentName],
+                            onStartup = onStartup,
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        currentCoroutineContext().ensureActive()
+                        SyncResult(category, summaryMessage(e, syncGetString("cloud_sync_failed")), failed = true)
+                    }
+                }
+                results.add(result)
+            }
+            if (round.bookSourceApplied) finishPlugins(round, results)
+            results
+        } finally {
+            round.apkStagingDir?.let(BackupFileOps::delete)
+        }
+    }
+
+    /** 安装本轮暂存的 apk 并重载扩展与 TVBox (仅 TVBox 文件落地也要重载; 无宿主端为 no-op); 跳过条数记入书源分类结果。 */
+    private suspend fun finishPlugins(round: SyncRound, results: MutableList<SyncResult>) {
+        val provider = PluginBackupProviders.get() ?: return
+        var skipped = 0
+        for (path in round.stagedApks.values) {
+            if (!provider.installApk(path)) skipped++
+        }
+        BackupRestoreHooks.get().onPluginsChanged()
+        if (skipped == 0) return
+        val index = results.indexOfFirst { it.category == SyncCategory.BOOK_SOURCE }
+        if (index < 0) return
+        val result = results[index]
+        results[index] = result.copy(
+            message = result.message + "；" + syncGetString("plugin_install_skipped", skipped),
+        )
     }
 
     private fun directionsLocked(scope: String): Map<String, String> {
@@ -595,7 +633,7 @@ object CloudSync {
 
     private suspend fun snapshot(category: SyncCategory): JsonObject = when (category) {
         SyncCategory.BOOKSHELF -> CloudImages.attachManifest(category, CloudShelf.snapshot())
-        SyncCategory.BOOK_SOURCE -> CloudSources.snapshot(false)
+        SyncCategory.BOOK_SOURCE -> CloudImages.attachManifest(category, CloudSources.snapshot(false))
         SyncCategory.SOURCE_LOGIN -> CloudSources.snapshot(true)
         SyncCategory.SETTINGS, SyncCategory.READ_CONFIG ->
             CloudImages.attachManifest(category, CloudSettings.snapshot(category.key))
@@ -638,8 +676,16 @@ object CloudSync {
                     }
                 }
             }
-            SyncCategory.BOOK_SOURCE, SyncCategory.SOURCE_LOGIN ->
-                return CloudSources.apply(target, category == SyncCategory.SOURCE_LOGIN)
+            SyncCategory.BOOK_SOURCE -> {
+                // 整类替换语义: 返回远端文档本身作基线 (apk 在本轮末尾才装, 此处不能重算清单)
+                round.bookSourceApplied = true
+                round.stagedApks += CloudImages.downloadAttachments(
+                    round.root, category, target, target[CloudImages.MANIFEST_FIELD],
+                    LinkedHashSet(), round.apkStagingDir,
+                )
+                return CloudSources.apply(target, login = false)
+            }
+            SyncCategory.SOURCE_LOGIN -> return CloudSources.apply(target, login = true)
             SyncCategory.THEME_CONFIG, SyncCategory.SERVERS, SyncCategory.UPLOAD_RULE ->
                 return CloudSettings.apply(category.key, target, isRestore)
             SyncCategory.BOOKMARK, SyncCategory.KEYWORD_HIGHLIGHT, SyncCategory.READ_RECORD,

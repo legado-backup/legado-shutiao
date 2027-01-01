@@ -9,8 +9,12 @@ import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.extension.MangaExtensionManager
 import io.legado.app.help.image.invalidateGalleryImages
+import io.legado.app.help.storage.BackupRestoreHook
+import io.legado.app.help.storage.BackupRestoreHooks
 import io.legado.app.lib.theme.MonetColorExtract
 import io.legado.app.model.BookCover
+import io.legado.app.model.tvbox.TvBoxManager
+import io.legado.app.ui.book.tvbox.TvBoxServiceProviders
 import io.legado.app.ui.compose.platform.syncGetString
 import io.legado.app.utils.FileDoc
 import io.legado.app.utils.copyToDocumentAtomically
@@ -152,11 +156,17 @@ object AndroidBackupRestoreHook : BackupRestoreHook {
         invalidateGalleryImages(paths) { BookCover.evictDrawableCache() }
     }
 
-    override suspend fun onRestoreFinished() {
-        // 偏好已被恢复覆盖, 漫画扩展的仓库/信任/启用表需同步重载内存态
+    /** 扩展 apk / TVBox 配置已落盘: 偏好与文件都是新值, 重载扩展注册表与 TVBox 配置。 */
+    override suspend fun onPluginsChanged() {
         MangaExtensionManager.onRestoreFinished()
-        // 莫奈跟随开关也已被覆盖: 同轮把进程内监听注册态与派生色层对齐到新 pref
-        // (派生色层不随备份, 恢复后按本机壁纸重建)
+        TvBoxManager.reloadPersisted()
+        TvBoxServiceProviders.getOrNull()?.reloadSources()
+    }
+
+    override suspend fun onRestoreFinished() {
+        // 偏好已被恢复覆盖, 扩展仓库/信任/启用表等内存态随之重载; 莫奈跟随开关也已被覆盖:
+        // 同轮把进程内监听注册态与派生色层对齐到新 pref (派生色层不随备份, 恢复后按本机壁纸重建)
+        onPluginsChanged()
         onMonetFollowChanged()
         Restore.onRestoreFinished()
     }

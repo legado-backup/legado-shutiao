@@ -114,6 +114,9 @@ interface BackupRestoreHook {
     /** 图片原图实际变更后回调 ([paths] 为成功变更的绝对路径集合; 默认空实现)。 */
     suspend fun onImagesChanged(paths: Set<String>) {}
 
+    /** 扩展 apk / TVBox 配置落盘后回调 (app/desktop: 重载扩展注册表与 TVBox 配置; 默认空实现)。 */
+    suspend fun onPluginsChanged() {}
+
     /** 恢复完成后的 UI 钩子 (app 端: toast + LauncherIconHelp.changeIcon + ThemeConfig.applyDayNight)。 */
     suspend fun onRestoreFinished() {}
 }

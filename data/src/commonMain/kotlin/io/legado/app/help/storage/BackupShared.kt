@@ -28,9 +28,11 @@ import io.legado.app.help.ruleFileName
 import io.legado.app.help.storage.BackupShared.backupLocked
 import io.legado.app.help.sync.CloudImages
 import io.legado.app.help.sync.CloudSources
+import io.legado.app.help.sync.PluginBackupProviders
 import io.legado.app.help.sync.SyncCategory
 import io.legado.app.help.sync.SyncDataTarget
 import io.legado.app.help.sync.SyncGroup
+import io.legado.app.help.sync.TVBOX_BACKUP_FILES
 import io.legado.app.help.sync.syncDataTargets
 import io.legado.app.help.storage.BackupShared.backupPath
 import io.legado.app.help.storage.BackupShared.mutex
@@ -40,6 +42,7 @@ import io.legado.app.utils.randomUUIDString
 import io.legado.app.utils.systemCurrentTimeMillis
 import io.legado.app.utils.toJson
 import io.legado.app.ui.compose.platform.syncGetString
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -316,6 +319,28 @@ object BackupShared {
             if (enabled(bookSource)) {
                 val bookSources = appDb.bookSourceDao.all()
                 writeListToJson(bookSources, "bookSource.json", workDirPath)
+                // 扩展 apk 与 TVBox 配置随书源分类打包 (无宿主端跳过)
+                PluginBackupProviders.get()?.let { provider ->
+                    val job = currentCoroutineContext()[Job]
+                    val apks = provider.installedApks()
+                    if (apks.isNotEmpty()) {
+                        val apkDir = workDirPath + BackupFileOps.separator + "extensions"
+                        BackupFileOps.createFolderIfNotExist(apkDir)
+                        apks.forEach {
+                            BackupFileOps.copyFile(it.path, apkDir + BackupFileOps.separator + it.pkgName + ".apk", job)
+                        }
+                    }
+                    val tvboxFiles = TVBOX_BACKUP_FILES.map { provider.tvBoxFile(it) }.filter(BackupFileOps::exists)
+                    if (tvboxFiles.isNotEmpty()) {
+                        val tvboxDir = workDirPath + BackupFileOps.separator + "tvbox"
+                        BackupFileOps.createFolderIfNotExist(tvboxDir)
+                        tvboxFiles.forEach {
+                            BackupFileOps.copyFile(
+                                it, tvboxDir + BackupFileOps.separator + it.substringAfterLast(BackupFileOps.separator), job,
+                            )
+                        }
+                    }
+                }
                 if (bookSources.isNotEmpty()) {
                     BackupFileOps.writeText(
                         workDirPath + BackupFileOps.separator + "bookSourceVariables.json",
@@ -437,12 +462,15 @@ object BackupShared {
                 val p = workDirPath + BackupFileOps.separator + name
                 if (BackupFileOps.exists(p)) p else null
             }
+            val stagedPlugins = listOf("extensions", "tvbox")
+                .map { workDirPath + BackupFileOps.separator + it }
+                .filter(BackupFileOps::exists)
             val stagedImages = if (imagesEnabled) {
                 CloudImages.stageBackupImages(workDirPath, imageKeys)
             } else {
                 emptyList()
             }
-            val pathsWithImages = paths + stagedImages
+            val pathsWithImages = paths + stagedPlugins + stagedImages
             if (pathsWithImages.isEmpty()) {
                 throw NoStackTraceException(syncGetString("backup_selected_empty"))
             }

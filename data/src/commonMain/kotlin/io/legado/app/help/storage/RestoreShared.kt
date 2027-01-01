@@ -44,6 +44,8 @@ import io.legado.app.help.ruleFileName
 import io.legado.app.help.source.SearchBookFilter
 import io.legado.app.help.storage.RestoreShared.restoreLocked
 import io.legado.app.help.sync.CloudSources
+import io.legado.app.help.sync.PluginBackupProviders
+import io.legado.app.help.sync.TVBOX_BACKUP_FILES
 import io.legado.app.help.sync.syncJson
 import io.legado.app.help.storage.RestoreShared.restoreOldRecord
 import io.legado.app.model.fileBook.FileBook
@@ -57,6 +59,7 @@ import io.legado.app.utils.postEvent
 import io.legado.app.utils.prevDayKey
 import io.legado.app.utils.systemCurrentTimeMillis
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -405,6 +408,18 @@ object RestoreShared {
                 ).firstOrNull { BackupFileOps.exists(it) }
                 if (oldCoversSrc != null) {
                     copyImageDirToRoot(oldCoversSrc, coversDir)
+                }
+            }
+            // 扩展 apk 须在 config.json (含信任记录) 之后、收尾重载之前落盘; TVBox 配置同批覆盖
+            PluginBackupProviders.get()?.let { provider ->
+                BackupFileOps.listFiles(path + sep + "extensions")?.forEach { apk ->
+                    currentCoroutineContext().ensureActive()
+                    provider.installApk(apk)
+                }
+                val job = currentCoroutineContext()[Job]
+                for (name in TVBOX_BACKUP_FILES) {
+                    val src = path + sep + "tvbox" + sep + name
+                    if (BackupFileOps.exists(src)) BackupFileOps.copyFile(src, provider.tvBoxFile(name), job)
                 }
             }
         } catch (e: CancellationException) {

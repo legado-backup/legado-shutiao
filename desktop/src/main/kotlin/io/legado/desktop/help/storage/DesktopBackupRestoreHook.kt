@@ -9,6 +9,8 @@ import io.legado.app.help.image.invalidateGalleryImages
 import io.legado.app.help.storage.BackupRestoreHook
 import io.legado.app.help.storage.BackupRestoreHooks
 import io.legado.app.help.toast.Toasters
+import io.legado.app.model.tvbox.TvBoxManager
+import io.legado.app.ui.book.tvbox.TvBoxServiceProviders
 import io.legado.app.ui.compose.platform.syncGetString
 import io.legado.app.utils.ignoreError
 import kotlinx.coroutines.CancellationException
@@ -34,9 +36,16 @@ object DesktopBackupRestoreHook : BackupRestoreHook {
         invalidateGalleryImages(paths)
     }
 
-    /** 恢复完成: 重载扩展内存态 (对齐 app 端) + 提示 + 重算主题色并触发重建。 */
-    override suspend fun onRestoreFinished() {
+    /** 扩展 apk / TVBox 配置已落盘: 重载扩展注册表与 TVBox 配置。 */
+    override suspend fun onPluginsChanged() {
         MangaExtensionManager.onRestoreFinished()
+        TvBoxManager.reloadPersisted()
+        TvBoxServiceProviders.getOrNull()?.reloadSources()
+    }
+
+    /** 恢复完成: 重载扩展与 TVBox 内存态 (对齐 app 端) + 提示 + 重算主题色并触发重建。 */
+    override suspend fun onRestoreFinished() {
+        onPluginsChanged()
         ignoreError { Toasters.get().toast(syncGetString("restore_success")) }
         ThemeConfigProviders.get().applyThemeMode()
     }
