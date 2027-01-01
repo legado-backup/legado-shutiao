@@ -16,7 +16,7 @@ import io.legado.app.model.webBook.WebBook.getChapterListAwait
 import io.legado.app.model.webBook.WebBook.getContentAwait
 import io.legado.app.utils.GSON
 import io.legado.app.utils.toJsonElement
-import io.legado.app.web.api.controller.toSearchJson
+import io.legado.app.api.controller.toSearchJson
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.currentCoroutineContext
@@ -33,7 +33,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJson
+import kotlinx.serialization.json.putJsonObject
 
 /**
  * AI 编写与调试书源的工具。调试直接走 WebBook 的 Await 函数, 不经 Debug 单例,
@@ -159,7 +159,7 @@ object SourceTools {
     ) { args ->
         val old = loadSource(args.require("url"))
         val oldJson = old.toJsonElement().jsonObject
-        val newJson = mergePatch(oldJson, args.obj("patch") ?: throw IllegalArgumentException("patch 必须是对象"))
+        val newJson = mergePatch(oldJson, args.obj("patch") ?: throw IllegalArgumentException("patch 必须是对象")).jsonObject
         applyOrDiff(old, GSON.decodeFromJsonElement<BookSource>(newJson), oldJson, newJson, args.bool("confirm"))
     }
 
@@ -220,7 +220,7 @@ object SourceTools {
         val diff = diff(oldJson, newJson)
         if (confirm) SourceHelp.saveBookSource(old, new)
         return buildJsonObject {
-            putJson("diff") { diff.forEach { (path, v) -> putJson(path) { put("before", v.first); put("after", v.second) } } }
+            putJsonObject("diff") { diff.forEach { (path, v) -> putJsonObject(path) { put("before", v.first); put("after", v.second) } } }
             put("applied", confirm)
         }
     }

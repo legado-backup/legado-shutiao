@@ -14,7 +14,7 @@ import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJson
+import kotlinx.serialization.json.putJsonObject
 import kotlinx.serialization.json.putJsonArray
 
 class McpTool(
@@ -69,8 +69,8 @@ object McpServer {
     private fun initialize(params: JsonObject) = buildJsonObject {
         val requested = (params["protocolVersion"] as? JsonPrimitive)?.contentOrNull
         put("protocolVersion", requested?.takeIf { it in supportedVersions } ?: PROTOCOL_VERSION)
-        putJson("capabilities") { putJson("tools") { put("listChanged", false) } }
-        putJson("serverInfo") {
+        putJsonObject("capabilities") { putJsonObject("tools") { put("listChanged", false) } }
+        putJsonObject("serverInfo") {
             put("name", "legado")
             put("version", AppVersionProviders.get().versionCode.toString())
         }
@@ -82,7 +82,7 @@ object McpServer {
                 addJsonObject {
                     put("name", tool.name)
                     put("description", tool.description)
-                    putJson("inputSchema") {
+                    putJsonObject("inputSchema") {
                         put("type", "object")
                         put("properties", tool.properties)
                         put("required", JsonArray(tool.required.map(::JsonPrimitive)))
@@ -116,7 +116,7 @@ object McpServer {
 
     private fun error(id: JsonElement, code: Int, message: String) = json {
         put("id", id)
-        putJson("error") { put("code", code); put("message", message) }
+        putJsonObject("error") { put("code", code); put("message", message) }
     }
 
     private inline fun json(build: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit) =
