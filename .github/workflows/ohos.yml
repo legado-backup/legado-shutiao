@@ -52,13 +52,15 @@ jobs:
         run: ohpm install --all
 
       - name: Build HarmonyOS shared library
+        # 镜像只有 CPF 专用包, 标准 LLVM essentials 仅在 JetBrains 源, 依赖源必须两段都给
         run: |
           chmod +x gradlew
           ./gradlew stageOhosNativeLibraries \
             -PenableOhosTarget=true \
             -PrendererBackend=fusion-renderer \
-            -Pkotlin.native.dependenciesUrl=https://maven-global.eazytec-cloud.com/repository/file-storage \
+            -Pkotlin.native.dependenciesUrl=https://cache-redirector.jetbrains.com/download.jetbrains.com/kotlin/native,https://maven-global.eazytec-cloud.com/repository/file-storage \
             --no-daemon \
+            --warning-mode all \
             --console=plain
 
       - name: Build HarmonyOS HAP
