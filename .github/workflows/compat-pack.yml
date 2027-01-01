@@ -180,7 +180,7 @@ jobs:
           # sdkmanager 在 runner 自带的 cmdline-tools 下, 不在默认 PATH
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           # 公开 SDK 仓库没有 platforms;android-37 (最高 36), 本模块 compileSdk=36
-          "$SDKMANAGER" 'platforms;android-36' 'build-tools;37.0.0' 'ndk;28.1.13356709' 'cmake;3.22.1'
+          "$SDKMANAGER" 'platforms;android-36' 'build-tools;37.0.0' 'ndk;28.1.13356709' 'ndk;30.0.16248370' 'cmake;3.22.1'
       - name: Prepare private APK signing configuration
         env:
           KEYSTORE_BASE64: ${{ secrets.RELEASE_KEY_STORE }}

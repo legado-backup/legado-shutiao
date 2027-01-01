@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -23,6 +24,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_UPSTREAM = REPO_ROOT / "compat-upstream"
 UPSTREAM_COMMIT = "cdc311120b03c310f8b475ae89108b6e178a052d"
 PYTHON_ANDROID_COMMIT = "4cabf1d1bce37d1fc517d939c54b8087af8f9cd3"
+CXX_NDK = "30.0.16248370"
 PYTHON_ANDROID_LICENSE_URL = (
     "https://raw.githubusercontent.com/FongMi/python-android/"
     f"{PYTHON_ANDROID_COMMIT}/LICENSE.md"
@@ -33,6 +35,7 @@ NODE_COMMIT = "e922fb64b53530af4ad2e3df298a302225645f5b"
 NODE_LICENSE_URL = f"https://raw.githubusercontent.com/nodejs/node/{NODE_COMMIT}/LICENSE"
 NODE_LICENSE_SHA256 = "66233b87054d6bca9b0c2f23b027bb2caf1ebd961a6f981616d098dade33af34"
 ABI_FLAVORS = {"arm32": "armeabi-v7a", "arm64": "arm64-v8a"}
+CXX_TRIPLE = {"armeabi-v7a": "arm-linux-androideabi", "arm64-v8a": "aarch64-linux-android"}
 LICENSE_BASENAME = re.compile(r"^(licenses?|licences?|copying|notice|copyright)(?:[._-].*)?$", re.IGNORECASE)
 
 
@@ -445,6 +448,26 @@ def locate_tool(name: str, env_name: str, sdk_env: str | None = None) -> str:
     raise RuntimeError(f"Required Android tool {name} not found; add it to PATH or set {env_name}")
 
 
+def write_cxx_aar(upstream: Path) -> None:
+    # 上游从这个 aar 只读 jni/<abi>/libc++_shared.so，并要求 arm64 的 RELRO 16 KB 对齐：
+    # python-android 构建用的 NDK 27.3 原版不满足，r30 是唯一满足的官方原版；ABI 命名空间同为 __ndk1
+    sdk_root = os.environ.get("ANDROID_SDK_ROOT") or os.environ.get("ANDROID_HOME") or ""
+    sysroots = list((Path(sdk_root) / "ndk" / CXX_NDK / "toolchains/llvm/prebuilt").glob("*/sysroot"))
+    if not sysroots:
+        raise RuntimeError(
+            f"NDK {CXX_NDK} not found under {sdk_root or 'ANDROID_HOME/ANDROID_SDK_ROOT'}/ndk; "
+            "install it and set ANDROID_HOME or ANDROID_SDK_ROOT"
+        )
+    prebuilt = sysroots[0].parent
+    strip = prebuilt / "bin" / ("llvm-strip.exe" if os.name == "nt" else "llvm-strip")
+    with zipfile.ZipFile(upstream / "app/libs/lib-mpvplayer-release.aar", "w", zipfile.ZIP_DEFLATED) as aar:
+        for abi, triple in CXX_TRIPLE.items():
+            with tempfile.TemporaryDirectory() as temporary:
+                stripped = Path(temporary) / "libc++_shared.so"
+                run([str(strip), "--strip-debug", "-o", str(stripped), str(sysroots[0] / "usr/lib" / triple / "libc++_shared.so")], upstream)
+                aar.write(stripped, f"jni/{abi}/libc++_shared.so")
+
+
 
 def verify_runtime_apk(apk_path: Path, module: str, abi: str, version_code: int, version_name: str, profile: dict) -> None:
     with zipfile.ZipFile(apk_path) as apk:
@@ -552,8 +575,7 @@ def main() -> int:
         lock = ensure_python_lock(upstream)
         if not (upstream / "scripts/sync_python_runtime.py").is_file():
             raise RuntimeError("Pinned Python runtime sync script is missing")
-        if not (upstream / "app/libs/lib-mpvplayer-release.aar").is_file():
-            raise RuntimeError("Python runtime packaging requires app/libs/lib-mpvplayer-release.aar")
+        write_cxx_aar(upstream)
         patchelf = resolve_patchelf(args.patchelf)
         gradle_wrapper_python(upstream)
         gradle_command(

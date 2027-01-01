@@ -128,7 +128,7 @@ val configureJvmNative = tasks.register<Exec>("configureJvmNative") {
     inputs.property("quickjsTarget", quickjsTargetName)
     inputs.property("quickjsCmakeGenerator", quickjsCmakeGenerator)
     inputs.property("quickjsToolchainFile", quickjsToolchainFile.orElse(""))
-    inputs.files(quickjsToolchainFileInput)
+    if (quickjsToolchainFile.isPresent) inputs.files(quickjsToolchainFileInput)
     inputs.file(nativeCmakeLists)
     inputs.dir(rootProject.file("src/main/cpp"))
     outputs.file(nativeCmakeCache)
