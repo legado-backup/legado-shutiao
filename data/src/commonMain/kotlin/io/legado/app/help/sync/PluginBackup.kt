@@ -1,5 +1,7 @@
 package io.legado.app.help.sync
 
+import kotlin.concurrent.Volatile
+
 data class InstalledApk(val pkgName: String, val path: String)
 
 /**
