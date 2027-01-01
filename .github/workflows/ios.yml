@@ -182,7 +182,8 @@ jobs:
           java -version
           xcodebuild -version
 
-          GRADLE_FLAGS=(--no-daemon --no-watch-fs --max-workers=2 --build-cache --stacktrace --warning-mode all --console=plain)
+          # 客体无 Android SDK: 带 CMake 的 quickjs-android-native 在 AGP 配置期就要定位 NDK, 关掉
+          GRADLE_FLAGS=(--no-daemon --no-watch-fs --max-workers=2 --build-cache --stacktrace --warning-mode all --console=plain -PenableAndroidNative=false)
 
           if [ "$STAGE" != "klib" ] && [ "$NATIVE_CACHE_HIT" != "true" ]; then
             bash scripts/build-ios-native.sh ios_arm64 2>&1 | tee ci-logs/10-build-ios-native.log
