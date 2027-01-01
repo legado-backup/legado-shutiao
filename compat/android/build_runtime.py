@@ -126,7 +126,7 @@ def gradle_command(upstream: Path, project: str, *tasks_and_options: str) -> Non
         command.append(subprocess.list2cmdline([str(wrapper), "-p", project, *tasks_and_options]))
     else:
         wrapper = upstream / "gradlew"
-        command = [str(wrapper), "-p", project, *tasks_and_options]
+        command = ["sh", str(wrapper), "-p", project, *tasks_and_options]
     if not wrapper.is_file():
         raise RuntimeError(f"Gradle wrapper is missing: {wrapper}")
     run(command, upstream)
