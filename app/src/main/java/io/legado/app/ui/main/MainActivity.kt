@@ -46,7 +46,6 @@ import io.legado.app.constant.PreferKey
 import io.legado.app.constant.appInfo
 import io.legado.app.data.AppDbProviders
 import io.legado.app.data.entities.Book
-import io.legado.app.help.StartupMaintenanceShared
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.isImage
 import io.legado.app.help.book.isLocal
@@ -820,8 +819,6 @@ class MainActivity : BaseComposeActivity(imageBg = false) {
             // 崩溃后重启提示: 与其余三端同一份 shared 实现 (原版 MainActivity.notifyAppCrash 的
             // 读标记/清标记/弹框语义与位置一致; appCrash 标记由 CrashHandler 落盘时置位)
             notifyAppCrash(BuildConfig.DEBUG)
-            //备份同步
-            backupSync()
             // 启动静默检查更新 (对照原版 AppUpdate.check(silent=true)): 无等待框无 toast,
             // 有新版本才弹 updateDialog Overlay
             if (AppConfig.autoCheckUpdate) {
@@ -890,27 +887,6 @@ class MainActivity : BaseComposeActivity(imageBg = false) {
             }
             cancelButton {
                 LocalConfig.password = ""
-            }
-        }
-    }
-
-    /**
-     * 备份同步
-     */
-    private fun backupSync() {
-        lifecycleScope.launch {
-            // 判定与"已提示过的最新云端备份时间"回写已下沉 :data commonMain (StartupMaintenanceShared),
-            // 四端共用一份; 开关 autoCheckNewBackup 也在下沉件内判。lastBackUp 走网络,
-            // 下沉件自身不切线程, 故仍必须留在 IO
-            val result = withContext(IO) { StartupMaintenanceShared.checkNewWebDavBackup() }
-            if (result !is StartupMaintenanceShared.NewBackupCheckResult.NewBackup) {
-                return@launch
-            }
-            alert(androidAppString("restore"), androidAppString("webdav_after_local_restore_confirm")) {
-                cancelButton()
-                okButton {
-                    viewModel.restoreWebDav(result.name)
-                }
             }
         }
     }
